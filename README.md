@@ -22,7 +22,7 @@ max(abs(fit$shares - products$shares))
 
 The examples include all products and agents from the first four markets of the Nevo fake cereal data (96 products and 80 agent rows), and all 92 automobile products from the first BLP market. The CSVs retain upstream columns, row order, draws and weights. The cereal estimate above uses this subset and a specification without brand fixed effects.
 
-See the [worked analyses](inst/examples/analyses.md) for a cereal price experiment and an automobile instrument example with results.
+See the [worked analyses](inst/examples/analyses.md) for a cereal price experiment, automobile instruments, and a full-sample nested logit comparison with manuscript-ready tables and figures.
 
 ## Use the Python engine from R
 

@@ -1,7 +1,7 @@
 # Run from the repository root inside the bootstrap shell in setup-nix-shell.md.
 rix::rix(
   r_ver = "4.4.2",
-  r_pkgs = c("remotes", "reticulate", "roxygen2"),
+  r_pkgs = c("kableExtra", "remotes", "reticulate", "roxygen2"),
   system_pkgs = "cacert",
   git_pkgs = NULL,
   ide = "none",

@@ -9,6 +9,6 @@ Description: Construct ownership and instruments, invert market shares, and
 License: GPL-3
 Encoding: UTF-8
 Imports: stats, utils
-Suggests: reticulate
+Suggests: kableExtra, reticulate
 SystemRequirements: Python with pyblp 1.3.0 (optional Python interface)
 RoxygenNote: 7.3.2

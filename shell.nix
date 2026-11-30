@@ -25,5 +25,6 @@ let
   python = pkgs.python3.withPackages (_: [ backend ]);
 in env.shell.overrideAttrs (old: {
   buildInputs = old.buildInputs ++ [ python ];
+  FONTCONFIG_FILE = pkgs.makeFontsConf { fontDirectories = [ pkgs.dejavu_fonts ]; includes = []; };
   RETICULATE_PYTHON = "${python}/bin/python";
 })

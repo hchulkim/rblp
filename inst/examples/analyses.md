@@ -72,3 +72,42 @@ c(same_firm_other = z[1, 1], rivals = z[1, 5], total_products = nrow(cars))
 ```
 
 For the first car, the counts are **4 other products from its firm** and **87 rival products**. Including the car itself accounts for all 92 products in the market.
+
+## Compare logit and nested logit on all 94 markets
+
+This example follows the official PyBLP tutorial using rblp's Python interface and the complete Nevo fake cereal dataset. It estimates both models by two-step GMM on 2,256 product-market observations. The plain logit absorbs product fixed effects. The nested specification omits those effects, divides cereals into two texture groups using `mushy`, and adds the number of products in each market and nest to the excluded instruments. [PyBLP logit and nested logit tutorial](https://pyblp.readthedocs.io/en/stable/_notebooks/tutorial/logit_nested.html)
+
+| Estimate (robust standard error) | Logit | Nested logit |
+| --- | ---: | ---: |
+| Price coefficient | −30.047 (1.009) | −7.838 (0.482) |
+| Common nesting parameter | | 0.892 (0.019) |
+
+The nesting estimate implies a strong tendency to substitute between cereals of the same texture. To compare predicted price sensitivity across specifications, look at own-price elasticities. The median across product-market observations is **−3.65** for logit and **−8.35** for nested logit. At the median, a 1% price increase therefore predicts a local share decline of about 3.65% or 8.35%, respectively. Both the fixed-effects specification and the substitution model change between columns.
+
+![Cumulative distributions of own-price elasticities across 2,256 cereal product-market observations. The nested-logit distribution lies to the left of the logit distribution.](paper/elasticities.png)
+
+*Figure. Each product-market observation has equal weight. At any elasticity on the horizontal axis, the vertical axis gives the percentage of observations at or below it.*
+
+### Reproduce and use the paper outputs
+
+After installing rblp, run the following in the project shell. The script loads the full data through the pinned engine, estimates both models, and writes the table and figure to the directory you supply.
+
+```sh
+Rscript inst/examples/cereal-paper.R paper-output
+```
+
+The [R script](cereal-paper.R) renders a [LaTeX table](paper/estimates.tex) and a [standalone HTML table](paper/estimates.html) with kableExtra. Use the [vector PDF](paper/elasticities.pdf) for typesetting or the [300 dpi PNG](paper/elasticities.png) in a word processor. The [figure data](paper/elasticities.csv) retain both product and market identifiers.
+
+For LaTeX, load `booktabs` and `graphicx` in the preamble, then include the generated files in the manuscript body.
+
+```latex
+\input{paper-output/estimates.tex}
+
+\begin{figure}
+  \centering
+  \includegraphics[width=\linewidth]{paper-output/elasticities.pdf}
+  \caption{Own-price elasticities across the Nevo cereal markets.
+  Each curve weights the 2,256 product-market observations equally.}
+  \label{fig:cereal-elasticities}
+\end{figure}
+```
