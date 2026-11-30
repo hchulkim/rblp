@@ -2,6 +2,16 @@
 
 Estimate differentiated-product demand in R. The native estimator fits homogeneous logit and demand-only random-coefficients logit using one- or two-step GMM. It accepts integration nodes and weights, concentrates out linear coefficients, and can estimate selected entries of the random-coefficient loading matrix. The native functions require only R. For the full PyBLP API, including supply, simulation, fixed effects, micro moments and inference, the project Nix shell also includes a pinned Python engine.
 
+## Install from GitHub
+
+Run this in R or RStudio. The native estimators and bundled datasets work with a standard R installation.
+
+```r
+install.packages("remotes")  # once
+remotes::install_github("hchulkim/rblp")
+library(rblp)
+```
+
 ## Try the cereal example
 
 After installation, run this in R.
@@ -26,6 +36,23 @@ See the [worked analyses](inst/examples/analyses.md) for a cereal price experime
 
 ## Use the Python engine from R
 
+Nested logit, supply estimation, and the full-sample paper example call PyBLP through reticulate. The project Nix shell provides the configured engine. For a regular R installation, start a fresh R session with Python 3.12 available and run this one-time setup to install the same upstream revision:
+
+```r
+install.packages("reticulate")
+reticulate::virtualenv_create("rblp-py", python = "python3.12")
+reticulate::virtualenv_install("rblp-py", packages = paste0(
+  "https://github.com/jeffgortmaker/pyblp/archive/",
+  "d935faeb6502eb66d2776c7d11d47bcfed172c0a.zip"
+))
+```
+
+Use the path to your Python executable if it has a different name. In each new session, select the environment before the first Python call. To produce the paper tables, also run `install.packages("kableExtra")`.
+
+```r
+reticulate::use_virtualenv("rblp-py", required = TRUE)  # outside the Nix shell
+```
+
 ```r
 p <- rblp::pyblp()
 problem <- p$Problem(p$Formulation("1 + prices + sugar + mushy"),
@@ -34,7 +61,24 @@ results <- problem$solve(method = "1s")
 results$compute_elasticities()
 ```
 
-The engine exposes the classes and functions exported by PyBLP, including its complete example data locations under `p$data`. Pass a named list of columns for a product mapping, a matrix for a two-dimensional parameter, and an integer such as `5L` where Python expects an integer. Native formulas use R syntax and contrasts. Engine formulas use PyBLP syntax. Outside the project shell, the bridge needs the R package reticulate and a Python installation with PyBLP 1.3.0. Set `RETICULATE_PYTHON` to that interpreter before starting R.
+The engine exposes the classes and functions exported by PyBLP, including its complete example data locations under `p$data`. Pass a named list of columns for a product mapping, a matrix for a two-dimensional parameter, and an integer such as `5L` where Python expects an integer. Native formulas use R syntax and contrasts. Engine formulas use PyBLP syntax.
+
+## How to cite
+
+Cite the installed version of **rblp** when reporting results generated with the package. The following commands return the software reference in plain text and BibTeX.
+
+```r
+citation("rblp")
+toBibtex(citation("rblp"))
+```
+
+Kim, Hyoungchul (2026). *rblp: Estimate Demand in Differentiated Product Markets*. R package version 0.1.0. [Software repository](https://github.com/hchulkim/rblp)
+
+Credit the method, engine and example data as applicable:
+
+- **Original BLP model.** Berry, Steven, James Levinsohn, and Ariel Pakes (1995). “Automobile Prices in Market Equilibrium.” *Econometrica*, 63(4), 841–890. [Article](https://doi.org/10.2307/2171802)
+- **PyBLP.** Conlon, Christopher, and Jeff Gortmaker (2020). “Best practices for differentiated products demand estimation with PyBLP.” *The RAND Journal of Economics*, 51(4), 1108–1161. For the nested-logit example, report that estimation used PyBLP 1.3.0 through rblp. [Article](https://doi.org/10.1111/1756-2171.12352) · [PyBLP citation guidance](https://pyblp.readthedocs.io/en/stable/introduction.html#citation)
+- **Fake cereal data.** Nevo, Aviv (2000). “A Practitioner's Guide to Estimation of Random-Coefficients Logit Models of Demand.” *Journal of Economics & Management Strategy*, 9(4), 513–548. [Upstream reference](https://pyblp.readthedocs.io/en/stable/references.html#nevo-2000a)
 
 ## Reference and coverage
 
@@ -51,7 +95,7 @@ The reference is the supplied [PyBLP 1.3.0 snapshot](https://github.com/jeffgort
 
 Native estimation uses standard R model matrices, strictly positive shares, complete IDs, a full-rank instrument system and supplied quadrature weights that sum to one per market. It estimates the linear demand parameters and selected normal loadings. Use the engine interface for demographic interactions, other integration rules, nested logit, standard errors, supply-side moments, simulation and additional post-estimation methods. R vectors and coefficient names follow R conventions. Zero-based generated market and firm IDs match upstream.
 
-## Build, check and install
+## Build and check a source checkout
 
 From the repository root, enter `nix-shell --pure`. Run all R commands there.
 

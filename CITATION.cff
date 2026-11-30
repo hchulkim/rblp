@@ -1,0 +1,9 @@
+cff-version: 1.2.0
+message: "Please cite this software when using rblp in research."
+type: software
+title: "rblp: Estimate Demand in Differentiated Product Markets"
+authors:
+  - family-names: Kim
+    given-names: Hyoungchul
+version: "0.1.0"
+repository-code: "https://github.com/hchulkim/rblp"

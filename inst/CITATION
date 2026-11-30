@@ -1,0 +1,9 @@
+bibentry(
+  bibtype = "Manual",
+  key = "rblp",
+  title = paste0("{rblp}: ", meta$Title),
+  author = person("Hyoungchul", "Kim"),
+  year = "2026",
+  note = paste("R package version", meta$Version),
+  url = "https://github.com/hchulkim/rblp"
+)
