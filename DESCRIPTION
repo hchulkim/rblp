@@ -1,0 +1,14 @@
+Package: rblp
+Title: Estimate Demand in Differentiated Product Markets
+Version: 0.1.0
+Authors@R: person("Hyoungchul", "Kim", role = c("aut", "cre"),
+    email = "168149812+hchulkim@users.noreply.github.com")
+Description: Construct ownership and instruments, invert market shares, and
+    estimate linear demand coefficients for logit and random coefficients
+    models. An optional Python interface exposes the full PyBLP engine.
+License: GPL-3
+Encoding: UTF-8
+Imports: stats, utils
+Suggests: reticulate
+SystemRequirements: Python with pyblp 1.3.0 (optional Python interface)
+RoxygenNote: 7.3.2

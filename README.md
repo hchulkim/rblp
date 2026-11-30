@@ -1,0 +1,69 @@
+# rblp
+
+Estimate differentiated-product demand in R. The native estimator fits homogeneous logit and demand-only random-coefficients logit using one- or two-step GMM. It accepts integration nodes and weights, concentrates out linear coefficients, and can estimate selected entries of the random-coefficient loading matrix. The native functions require only R. For the full PyBLP API, including supply, simulation, fixed effects, micro moments and inference, the project Nix shell also includes a pinned Python engine.
+
+## Try the cereal example
+
+After installation, run this in R.
+
+```r
+library(rblp)
+products <- example_data("nevo_products")
+agents <- example_data("nevo_agents")
+x <- ~ prices + sugar + mushy
+estimate_demand(x, products, method = "1s")$beta
+# (Intercept)       prices        sugar        mushy
+# -2.89982278 -10.57953379   0.06305955  -0.20230316
+
+fit <- estimate_demand(x, products, ~ 0 + prices, agents, sigma = matrix(0.5))
+fit$objective  # 50.64334
+max(abs(fit$shares - products$shares))
+```
+
+The examples include all products and agents from the first four markets of the Nevo fake cereal data (96 products and 80 agent rows), and all 92 automobile products from the first BLP market. The CSVs retain upstream columns, row order, draws and weights. The cereal estimate above uses this subset and a specification without brand fixed effects.
+
+See the [worked analyses](inst/examples/analyses.md) for a cereal price experiment and an automobile instrument example with results.
+
+## Use the Python engine from R
+
+```r
+p <- rblp::pyblp()
+problem <- p$Problem(p$Formulation("1 + prices + sugar + mushy"),
+                     as.list(rblp::example_data("nevo_products")))
+results <- problem$solve(method = "1s")
+results$compute_elasticities()
+```
+
+The engine exposes the classes and functions exported by PyBLP, including its complete example data locations under `p$data`. Pass a named list of columns for a product mapping, a matrix for a two-dimensional parameter, and an integer such as `5L` where Python expects an integer. Native formulas use R syntax and contrasts. Engine formulas use PyBLP syntax. Outside the project shell, the bridge needs the R package reticulate and a Python installation with PyBLP 1.3.0. Set `RETICULATE_PYTHON` to that interpreter before starting R.
+
+## Reference and coverage
+
+The reference is the supplied [PyBLP 1.3.0 snapshot](https://github.com/jeffgortmaker/pyblp/tree/d935faeb6502eb66d2776c7d11d47bcfed172c0a). PyBLP's MIT notice is in `inst/extdata/PyBLP-LICENSE.txt`. Its data module attributes the cereal data to Aviv Nevo and the automobile data to the Andrews, Gentzkow and Shapiro replication of BLP. The original archive stays under `legacy/`. The R source archive contains its own small fixtures. The Nix shell fetches the engine by revision and verifies its content hash.
+
+| Upstream call or module | R entry point | Coverage |
+| --- | --- | --- |
+| construction.build_id_data, build_ownership | build_id_data, build_ownership | Uneven firm allocation, single-product and monopoly ownership, asymmetric weights, interleaved markets and padding |
+| construction.build_matrix, build_blp_instruments | build_matrix, build_blp_instruments | R model formulas, missing data and all eight stored BLP auto instruments |
+| Problem.solve, markets and results | estimate_demand | Nevo coefficients, objective and mean utilities in one- and two-step fits, fixed and optimized loadings, share recovery and convergence errors |
+| ProblemResults.compute_shares, compute_elasticities | compute_shares, compute_elasticities | Counterfactual cereal shares and own- and cross-price elasticities |
+| configurations, economies, primitives, micro, results, construction, options, utilities | pyblp() | Python API access. Integration test exercises Problem, solve, shares and elasticities |
+| data | example_data or pyblp()$data | Native subsets and upstream file locations |
+
+Native estimation uses standard R model matrices, strictly positive shares, complete IDs, a full-rank instrument system and supplied quadrature weights that sum to one per market. It estimates the linear demand parameters and selected normal loadings. Use the engine interface for demographic interactions, other integration rules, nested logit, standard errors, supply-side moments, simulation and additional post-estimation methods. R vectors and coefficient names follow R conventions. Zero-based generated market and firm IDs match upstream.
+
+## Build, check and install
+
+From the repository root, enter `nix-shell --pure`. Run all R commands there.
+
+```sh
+Rscript -e 'roxygen2::roxygenise()'
+R CMD build .
+archive=$(Rscript -e 'd <- read.dcf("DESCRIPTION"); cat(paste0(d[1,"Package"], "_", d[1,"Version"], ".tar.gz"))')
+R CMD check --no-manual "$archive"
+R CMD INSTALL --library="$PWD/.Rlib" "$archive"
+Rscript -e 'library(rblp); print(estimate_demand(~ prices + sugar + mushy, example_data("nevo_products"), method = "1s")$beta)'
+```
+
+To reproduce the numerical reference values from the repository root in that shell, run `python tests/reference.py`. The R regression tests use stored values and are independent of Python. The separate bridge test uses the optional engine. Upstream's test entry point is `python -m pytest tests` in its source checkout with its test extras installed. Its formulation, integration, iteration, optimization and BLP suites cover a wider API than the R regression tests.
+
+See [the Nix setup instructions](setup-nix-shell.md) for dependency changes.

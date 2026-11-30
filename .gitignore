@@ -1,0 +1,4 @@
+.Rlib/
+*.Rcheck/
+*.tar.gz
+.Rhistory

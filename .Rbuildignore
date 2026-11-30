@@ -1,0 +1,12 @@
+^legacy$
+^.*\.Rcheck$
+^.*\.tar\.gz$
+^\.Rlib$
+^\.git.*$
+^\.(agents|aws|codex)$
+^.*\.nix$
+^generate_env\.R$
+^shell-hook\.sh$
+^setup-nix-shell\.md$
+^AGENTS\.md$
+^LICENSE$
