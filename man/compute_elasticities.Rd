@@ -18,7 +18,8 @@ A stacked matrix. Entry (j,k) is the percentage response of
 Compute own- and cross-price elasticities
 }
 \details{
-Uses centered numerical price derivatives. The perturbation for
+Uses analytical derivatives for homogeneous and nested logit with
+  an additive untransformed price. Other designs use centered derivatives. The perturbation for
   each price is machine epsilon to the one-third power times the greater
   of one and the absolute price.
 }

@@ -1,21 +1,14 @@
 # Run with Rscript cereal-paper.R OUTPUT_DIRECTORY inside the project shell.
 render_cereal_paper <- function(output_dir) {
   if (!dir.exists(output_dir)) dir.create(output_dir, recursive = TRUE)
-  p <- rblp::pyblp()
-  verbose <- p$options$verbose
-  on.exit(p$options$verbose <- verbose)
-  p$options$verbose <- FALSE
-  d <- utils::read.csv(p$data$NEVO_PRODUCTS_LOCATION)
-  logit <- p$Problem(p$Formulation("prices", absorb = "C(product_ids)"),
-                     as.list(d))$solve()
-  d$nesting_ids <- d$mushy
-  d$demand_instruments20 <- ave(d$shares, d$market_ids, d$nesting_ids, FUN = length)
-  nested <- p$Problem(p$Formulation("0 + prices"), as.list(d))$solve(rho = 0.7)
-  stopifnot(isTRUE(as.logical(nested$converged)))
+  d <- rblp::example_data("nevo_products_full")
+  logit <- rblp::estimate_demand(~ prices, d, absorb = "product_ids")
+  d$demand_instruments20 <- ave(d$shares, d$market_ids, d$mushy, FUN = length)
+  nested <- rblp::estimate_demand(~ 0 + prices, d, nesting = "mushy")
 
-  # extract_diagonals respects the within-market column layout of PyBLP results.
   own_elasticities <- function(fit) {
-    as.numeric(fit$extract_diagonals(fit$compute_elasticities()))
+    column <- ave(seq_len(nrow(d)), d$market_ids, FUN = seq_along)
+    rblp::compute_elasticities(fit)[cbind(seq_len(nrow(d)), column)]
   }
   elasticities <- data.frame(market = d$market_ids, product = d$product_ids,
                              logit = own_elasticities(logit),

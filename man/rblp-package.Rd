@@ -6,7 +6,7 @@
 \alias{rblp-package}
 \title{rblp: Estimate Demand in Differentiated Product Markets}
 \description{
-Construct ownership and instruments, invert market shares, and estimate linear demand coefficients for logit and random coefficients models. An optional Python interface exposes the full PyBLP engine.
+Construct ownership and instruments, invert market shares, and estimate linear demand coefficients for logit and random coefficients models, including common-parameter nested logit, one-way fixed effects, and robust inference for models without random coefficients. An optional Python interface exposes the full PyBLP engine.
 }
 \author{
 \strong{Maintainer}: Hyoungchul Kim \email{168149812+hchulkim@users.noreply.github.com}

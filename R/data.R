@@ -1,16 +1,17 @@
 #' Read a bundled PyBLP example
-#' @param name One of "nevo_products", "nevo_agents", or "blp_products".
+#' @param name One of "nevo_products", "nevo_agents", "blp_products", or "nevo_products_full" (all 94 cereal markets).
 #' @return A data frame of complete markets in upstream row order. The cereal
-#'   examples cover the first four markets and the automobile example the first
+#'   subsets cover the first four markets and the automobile example the first
 #'   market. See the package README for provenance.
 #' @examples
 #' head(example_data("nevo_products")[c("market_ids", "prices", "shares")])
 #' @export
 example_data <- function(name) {
   if (!(is.character(name) && length(name) == 1L &&
-        name %in% c("nevo_products", "nevo_agents", "blp_products")))
+        name %in% c("nevo_products", "nevo_agents", "blp_products", "nevo_products_full")))
     stop("Unknown example data name.")
-  utils::read.csv(system.file("extdata", paste0(name, ".csv"), package = "rblp",
+  ext <- if (name == "nevo_products_full") ".csv.gz" else ".csv"
+  utils::read.csv(system.file("extdata", paste0(name, ext), package = "rblp",
                               mustWork = TRUE), stringsAsFactors = FALSE)
 }
 

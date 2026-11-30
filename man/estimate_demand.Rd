@@ -13,7 +13,9 @@ estimate_demand(
   free = NULL,
   method = c("2s", "1s"),
   tolerance = 1e-13,
-  max_iterations = 5000L
+  max_iterations = 5000L,
+  nesting = NULL,
+  absorb = NULL
 )
 }
 \arguments{
@@ -39,11 +41,23 @@ All elements are fixed by default. Free diagonal elements are nonnegative.}
 \item{tolerance}{Positive absolute tolerance for each market contraction.}
 
 \item{max_iterations}{Maximum contraction updates per market.}
+
+\item{nesting}{Optional name of a nest ID column. Fits a common nesting
+parameter between zero and 0.99 using the log within-nest share as an
+endogenous regressor. Supply excluded instruments for both price and
+within-nest share. The outside good forms its own nest.}
+
+\item{absorb}{Optional name of one fixed-effect ID column. The intercept
+is absorbed automatically. Both nesting and absorption currently require
+a model without random coefficients.}
 }
 \value{
 A list with named linear coefficients beta, loading matrix sigma,
   mean utilities delta, unobserved quality xi, predicted shares, and the
-  sample-size-scaled GMM objective. Product vectors follow input row order.
+  sample-size-scaled GMM objective. Models without random coefficients also
+  return robust sandwich standard errors beta_se, and rho and rho_se when
+  nesting is used. Standard errors use the unrestricted moment Jacobian,
+  including at a nesting bound. Product vectors follow input row order.
 }
 \description{
 Inverts product shares with an outside good of utility zero, then

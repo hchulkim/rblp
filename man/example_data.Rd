@@ -7,11 +7,11 @@
 example_data(name)
 }
 \arguments{
-\item{name}{One of "nevo_products", "nevo_agents", or "blp_products".}
+\item{name}{One of "nevo_products", "nevo_agents", "blp_products", or "nevo_products_full" (all 94 cereal markets).}
 }
 \value{
 A data frame of complete markets in upstream row order. The cereal
-  examples cover the first four markets and the automobile example the first
+  subsets cover the first four markets and the automobile example the first
   market. See the package README for provenance.
 }
 \description{

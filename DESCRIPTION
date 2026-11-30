@@ -5,7 +5,8 @@ Authors@R: person("Hyoungchul", "Kim", role = c("aut", "cre"),
     email = "168149812+hchulkim@users.noreply.github.com")
 Description: Construct ownership and instruments, invert market shares, and
     estimate linear demand coefficients for logit and random coefficients
-    models. An optional Python interface exposes the full PyBLP engine.
+    models, including common-parameter nested logit, one-way fixed effects,
+    and robust inference for models without random coefficients. An optional Python interface exposes the full PyBLP engine.
 License: GPL-3
 Encoding: UTF-8
 Imports: stats, utils

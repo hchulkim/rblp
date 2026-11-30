@@ -16,11 +16,21 @@
 #' @param free Optional logical matrix selecting elements of sigma to estimate.
 #'   All elements are fixed by default. Free diagonal elements are nonnegative.
 #' @param method "2s" for two-step GMM or "1s" for the initial 2SLS weighting.
+#' @param nesting Optional name of a nest ID column. Fits a common nesting
+#'   parameter between zero and 0.99 using the log within-nest share as an
+#'   endogenous regressor. Supply excluded instruments for both price and
+#'   within-nest share. The outside good forms its own nest.
+#' @param absorb Optional name of one fixed-effect ID column. The intercept
+#'   is absorbed automatically. Both nesting and absorption currently require
+#'   a model without random coefficients.
 #' @param tolerance Positive absolute tolerance for each market contraction.
 #' @param max_iterations Maximum contraction updates per market.
 #' @return A list with named linear coefficients beta, loading matrix sigma,
 #'   mean utilities delta, unobserved quality xi, predicted shares, and the
-#'   sample-size-scaled GMM objective. Product vectors follow input row order.
+#'   sample-size-scaled GMM objective. Models without random coefficients also
+#'   return robust sandwich standard errors beta_se, and rho and rho_se when
+#'   nesting is used. Standard errors use the unrestricted moment Jacobian,
+#'   including at a nesting bound. Product vectors follow input row order.
 #' @examples
 #' cereal <- example_data("nevo_products")
 #' estimate_demand(~ prices + sugar + mushy, cereal, method = "1s")$beta
@@ -28,7 +38,7 @@
 estimate_demand <- function(formulation, product_data, random = NULL,
                             agent_data = NULL, sigma = NULL, free = NULL,
                             method = c("2s", "1s"), tolerance = 1e-13,
-                            max_iterations = 5000L) {
+                            max_iterations = 5000L, nesting = NULL, absorb = NULL) {
   method <- match.arg(method)
   markets <- check_ids(product_data, "market_ids")
   groups <- split(seq_along(markets), markets, drop = TRUE)
@@ -39,12 +49,41 @@ estimate_demand <- function(formulation, product_data, random = NULL,
   if (any(totals >= 1)) stop("Each market needs a positive outside share.")
   initial <- log(shares) - log1p(-totals[match(as.character(markets), names(groups))])
   x <- build_matrix(formulation, product_data)
+  for (field in list(nesting, absorb)) {
+    if (!is.null(field) && (!is.character(field) || length(field) != 1L || is.na(field)))
+      stop("nesting and absorb must each name one column.")
+  }
+  if (!is.null(random) && (!is.null(nesting) || !is.null(absorb)))
+    stop("Nesting and fixed effects require a model without random coefficients.")
   terms <- attr(stats::terms(formulation, data = product_data), "term.labels")
   price_terms <- vapply(terms, function(term) "prices" %in% all.vars(str2lang(term)), logical(1))
   exogenous <- !attr(x, "assign") %in% which(price_terms)
   cols <- numbered_columns(product_data, "demand_instruments")
   excluded <- as.matrix(product_data[, cols, drop = FALSE])
   z <- cbind(excluded, x[, exogenous, drop = FALSE])
+  if (!is.null(absorb)) {
+    ids <- check_ids(product_data, absorb)
+    keep <- colnames(x) != "(Intercept)"
+    x <- x[, keep, drop = FALSE]
+    z <- z[, colnames(z) != "(Intercept)", drop = FALSE]
+  }
+  utility_names <- colnames(x)
+  if (!length(utility_names)) stop("Expected at least one linear regressor.")
+  if (!is.null(nesting)) {
+    nests <- check_ids(product_data, nesting)
+    nest_share <- stats::ave(shares, markets, nests, FUN = sum)
+    within <- log(shares / nest_share)
+    x <- cbind(x, within)
+  }
+  response <- unname(initial)
+  if (!is.null(absorb)) {
+    id <- match(ids, unique(ids))
+    counts <- tabulate(id)
+    demean <- function(m) m - (rowsum(m, id, reorder = FALSE) / counts)[id, , drop = FALSE]
+    response <- drop(demean(matrix(response)))
+    x <- demean(x)
+    z <- demean(z)
+  }
   if (!ncol(x) || ncol(z) < ncol(x) || !is.numeric(z) || any(!is.finite(z)))
     stop("Expected finite instruments identifying every linear parameter.")
   n <- nrow(x)
@@ -54,7 +93,7 @@ estimate_demand <- function(formulation, product_data, random = NULL,
   if (is.null(random)) {
     if (!is.null(agent_data) || !is.null(sigma) || !is.null(free))
       stop("Agent data and loadings require a random formula.")
-    invert <- function(sigma) list(delta = unname(initial), shares = shares)
+    invert <- function(sigma) list(delta = response, shares = shares)
   } else {
     x2 <- build_matrix(random, product_data)
     k <- ncol(x2)
@@ -97,13 +136,26 @@ estimate_demand <- function(formulation, product_data, random = NULL,
     }
   }
   zx <- crossprod(z, x) / n
-  fit_step <- function(w, sigma) {
+  fit_step <- function(w, sigma, final_step) {
+    left <- crossprod(zx, w)
+    sensitivity <- solve(left %*% zx, left)
     evaluate <- function(values) {
       if (length(values)) sigma[free] <- values
       fit <- invert(sigma)
       zd <- crossprod(z, fit$delta) / n
-      left <- crossprod(zx, w)
-      beta <- drop(solve(left %*% zx, left %*% zd))
+      beta <- as.numeric(sensitivity %*% zd)
+      names(beta) <- colnames(x)
+      if (!is.null(nesting)) {
+        last <- length(beta)
+        rho <- min(.99, max(0, beta[last]))
+        if (rho != beta[last]) {
+          keep <- seq_len(last - 1L)
+          reduced <- left[keep, , drop = FALSE]
+          beta[keep] <- solve(reduced %*% zx[, keep, drop = FALSE],
+                              reduced %*% (zd - zx[, last] * rho))
+          beta[last] <- rho
+        }
+      }
       xi <- fit$delta - drop(x %*% beta)
       g <- crossprod(z, xi) / n
       c(fit, list(beta = beta, xi = xi, sigma = sigma,
@@ -117,12 +169,33 @@ estimate_demand <- function(formulation, product_data, random = NULL,
       if (opt$convergence != 0) stop("Loading optimization failed: ", opt$message)
       values <- opt$par
     }
-    evaluate(values)
+    result <- evaluate(values)
+    if (final_step && is.null(random)) {
+      moments <- scale(z * as.numeric(result$xi), center = TRUE, scale = FALSE)
+      se <- sqrt(rowSums((sensitivity %*% t(moments))^2)) / n
+      result$beta_se <- stats::setNames(se, colnames(x))
+    }
+    result
   }
-  fit <- fit_step(solve(crossprod(z) / n), sigma)
+  fit <- fit_step(solve(crossprod(z) / n), sigma, final_step = method == "1s")
   if (method == "2s") {
     centered <- scale(z * fit$xi, center = TRUE, scale = FALSE)
-    fit <- fit_step(solve(crossprod(centered) / n), fit$sigma)
+    fit <- fit_step(solve(crossprod(centered) / n), fit$sigma, final_step = TRUE)
+  }
+  if (is.null(random)) {
+    fit$delta <- unname(initial)
+    if (!is.null(nesting)) {
+      fit$rho <- unname(fit$beta[ncol(x)])
+      fit$rho_se <- unname(fit$beta_se[ncol(x)])
+      fit$delta <- fit$delta - fit$rho * within
+      fit$beta <- fit$beta[seq_along(utility_names)]
+      fit$beta_se <- fit$beta_se[seq_along(utility_names)]
+      fit$nesting <- nesting
+    }
+    if (!is.null(absorb)) {
+      design <- build_matrix(formulation, product_data)[, utility_names, drop = FALSE]
+      fit$fixed_effects <- fit$delta - drop(design %*% fit$beta) - fit$xi
+    }
   }
   fit$product_data <- product_data
   fit$formulation <- formulation

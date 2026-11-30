@@ -1,6 +1,6 @@
 # rblp
 
-Estimate differentiated-product demand in R. The native estimator fits homogeneous logit and demand-only random-coefficients logit using one- or two-step GMM. It accepts integration nodes and weights, concentrates out linear coefficients, and can estimate selected entries of the random-coefficient loading matrix. The native functions require only R. For the full PyBLP API, including supply, simulation, fixed effects, micro moments and inference, the project Nix shell also includes a pinned Python engine.
+Estimate differentiated-product demand in R. The native estimator fits homogeneous logit, common-parameter nested logit, and demand-only random-coefficients logit using one- or two-step GMM. It accepts integration nodes and weights, concentrates out linear coefficients, and can estimate selected entries of the random-coefficient loading matrix. The native functions require only R. For the full PyBLP API, including supply, simulation, micro moments and additional inference options, the project Nix shell also includes a pinned Python engine.
 
 ## Install from GitHub
 
@@ -34,9 +34,25 @@ The examples include all products and agents from the first four markets of the 
 
 See the [worked analyses](inst/examples/analyses.md) for a cereal price experiment, automobile instruments, and a full-sample nested logit comparison with manuscript-ready tables and figures.
 
-## Use the Python engine from R
+## Fit nested logit in R
 
-Nested logit, supply estimation, and the full-sample paper example call PyBLP through reticulate. The project Nix shell provides the configured engine. For a regular R installation, start a fresh R session with Python 3.12 available and run this one-time setup to install the same upstream revision:
+Use the complete Nevo cereal data to define texture nests and construct the additional excluded instrument used in the PyBLP tutorial. The related plain logit absorbs product fixed effects.
+
+```r
+d <- example_data("nevo_products_full")
+plain <- estimate_demand(~ prices, d, absorb = "product_ids")
+d$demand_instruments20 <- ave(d$shares, d$market_ids, d$mushy, FUN = length)
+nested <- estimate_demand(~ 0 + prices, d, nesting = "mushy")
+c(rho = nested$rho, robust_se = nested$rho_se)
+#        rho  robust_se
+# 0.89154279 0.01913327
+```
+
+These fits, their robust standard errors, and their elasticities are computed entirely in R. To render the paper tables, install the optional R package `kableExtra`.
+
+## Optional PyBLP compatibility bridge
+
+Use this interface to call Python explicitly for additional PyBLP features such as supply estimation. The project Nix shell provides the configured engine. For a regular R installation, start a fresh R session with Python 3.12 available and run this one-time setup to install the same upstream revision:
 
 ```r
 install.packages("reticulate")
@@ -47,7 +63,7 @@ reticulate::virtualenv_install("rblp-py", packages = paste0(
 ))
 ```
 
-Use the path to your Python executable if it has a different name. In each new session, select the environment before the first Python call. To produce the paper tables, also run `install.packages("kableExtra")`.
+Use the path to your Python executable if it has a different name. In each new session, select the environment before the first Python call.
 
 ```r
 reticulate::use_virtualenv("rblp-py", required = TRUE)  # outside the Nix shell
@@ -77,7 +93,7 @@ Kim, Hyoungchul (2026). *rblp: Estimate Demand in Differentiated Product Markets
 Credit the method, engine and example data as applicable:
 
 - **Original BLP model.** Berry, Steven, James Levinsohn, and Ariel Pakes (1995). “Automobile Prices in Market Equilibrium.” *Econometrica*, 63(4), 841–890. [Article](https://doi.org/10.2307/2171802)
-- **PyBLP.** Conlon, Christopher, and Jeff Gortmaker (2020). “Best practices for differentiated products demand estimation with PyBLP.” *The RAND Journal of Economics*, 51(4), 1108–1161. For the nested-logit example, report that estimation used PyBLP 1.3.0 through rblp. [Article](https://doi.org/10.1111/1756-2171.12352) · [PyBLP citation guidance](https://pyblp.readthedocs.io/en/stable/introduction.html#citation)
+- **PyBLP.** Conlon, Christopher, and Jeff Gortmaker (2020). “Best practices for differentiated products demand estimation with PyBLP.” *The RAND Journal of Economics*, 51(4), 1108–1161. The native nested-logit example reproduces the PyBLP 1.3.0 tutorial. Credit PyBLP as the estimation engine for analyses that call `pyblp()`. [Article](https://doi.org/10.1111/1756-2171.12352) · [PyBLP citation guidance](https://pyblp.readthedocs.io/en/stable/introduction.html#citation)
 - **Fake cereal data.** Nevo, Aviv (2000). “A Practitioner's Guide to Estimation of Random-Coefficients Logit Models of Demand.” *Journal of Economics & Management Strategy*, 9(4), 513–548. [Upstream reference](https://pyblp.readthedocs.io/en/stable/references.html#nevo-2000a)
 
 ## Reference and coverage
@@ -93,7 +109,7 @@ The reference is the supplied [PyBLP 1.3.0 snapshot](https://github.com/jeffgort
 | configurations, economies, primitives, micro, results, construction, options, utilities | pyblp() | Python API access. Integration test exercises Problem, solve, shares and elasticities |
 | data | example_data or pyblp()$data | Native subsets and upstream file locations |
 
-Native estimation uses standard R model matrices, strictly positive shares, complete IDs, a full-rank instrument system and supplied quadrature weights that sum to one per market. It estimates the linear demand parameters and selected normal loadings. Use the engine interface for demographic interactions, other integration rules, nested logit, standard errors, supply-side moments, simulation and additional post-estimation methods. R vectors and coefficient names follow R conventions. Zero-based generated market and firm IDs match upstream.
+Native estimation uses standard R model matrices, strictly positive shares, complete IDs, a full-rank instrument system and supplied quadrature weights that sum to one per market. Plain and nested logit support one absorbed fixed-effect dimension and robust standard errors. The nested estimator fits one shared parameter on [0, 0.99]. Random-coefficients fits can estimate selected normal loadings. Use the engine interface for demographic interactions, other integration rules, random-coefficients inference, supply-side moments, simulation and additional post-estimation methods. R vectors and coefficient names follow R conventions. Zero-based generated market and firm IDs match upstream.
 
 ## Build and check a source checkout
 

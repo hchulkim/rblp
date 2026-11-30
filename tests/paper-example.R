@@ -1,8 +1,6 @@
 library(rblp)
 
-if (nzchar(Sys.getenv("RETICULATE_PYTHON")) &&
-    requireNamespace("kableExtra", quietly = TRUE) &&
-    requireNamespace("reticulate", quietly = TRUE) && reticulate::py_module_available("pyblp")) {
+if (requireNamespace("kableExtra", quietly = TRUE)) {
   source(system.file("examples", "cereal-paper.R", package = "rblp", mustWork = TRUE))
   output <- tempfile()
   results <- render_cereal_paper(output)
@@ -15,7 +13,7 @@ if (nzchar(Sys.getenv("RETICULATE_PYTHON")) &&
   stopifnot(nrow(d) == 2256L, !anyDuplicated(d[c("market", "product")]),
             max(abs(d$nested - results$elasticities$nested)) < 1e-10)
   # Check the own-price derivative against the closed-form nested-logit formula.
-  products <- read.csv(pyblp()$data$NEVO_PRODUCTS_LOCATION)
+  products <- example_data("nevo_products_full")
   group_share <- ave(products$shares, products$market_ids, products$mushy, FUN = sum)
   rho <- as.numeric(results$nested$rho)
   expected <- products$prices * as.numeric(results$nested$beta) *

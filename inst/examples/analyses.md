@@ -75,7 +75,7 @@ For the first car, the counts are **4 other products from its firm** and **87 ri
 
 ## Compare logit and nested logit on all 94 markets
 
-This example follows the official PyBLP tutorial using rblp's Python interface and the complete Nevo fake cereal dataset. It estimates both models by two-step GMM on 2,256 product-market observations. The plain logit absorbs product fixed effects. The nested specification omits those effects, divides cereals into two texture groups using `mushy`, and adds the number of products in each market and nest to the excluded instruments. [PyBLP logit and nested logit tutorial](https://pyblp.readthedocs.io/en/stable/_notebooks/tutorial/logit_nested.html)
+This example follows the official PyBLP tutorial using native R estimation and the bundled full Nevo fake cereal dataset. It estimates both models by two-step GMM on 2,256 product-market observations. The plain logit absorbs product fixed effects. The nested specification omits those effects, divides cereals into two texture groups using `mushy`, and adds the number of products in each market and nest to the excluded instruments. [PyBLP logit and nested logit tutorial](https://pyblp.readthedocs.io/en/stable/_notebooks/tutorial/logit_nested.html)
 
 | Estimate (robust standard error) | Logit | Nested logit |
 | --- | ---: | ---: |
@@ -90,7 +90,7 @@ The nesting estimate implies a strong tendency to substitute between cereals of 
 
 ### Reproduce and use the paper outputs
 
-After installing rblp, run the following in the project shell. The script loads the full data through the pinned engine, estimates both models, and writes the table and figure to the directory you supply.
+After installing rblp, run the following in the project shell. The script loads the full data from rblp, estimates both models, and writes the table and figure to the directory you supply.
 
 ```sh
 Rscript inst/examples/cereal-paper.R paper-output

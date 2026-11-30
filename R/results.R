@@ -23,7 +23,11 @@ compute_shares <- function(results, prices = NULL) {
         any(!is.finite(prices))) stop("Expected one finite price per product.")
     data$prices <- prices
   }
-  delta <- drop(build_matrix(results$formulation, data) %*% results$beta) + results$xi
+  design <- build_matrix(results$formulation, data)
+  if (!is.null(results$fixed_effects))
+    design <- design[, names(results$beta), drop = FALSE]
+  delta <- drop(design %*% results$beta) + results$xi
+  if (!is.null(results$fixed_effects)) delta <- delta + results$fixed_effects
   groups <- split(seq_len(nrow(data)), data$market_ids, drop = TRUE)
   agents <- results$agent_data
   if (!is.null(results$random)) {
@@ -35,7 +39,17 @@ compute_shares <- function(results, prices = NULL) {
   shares <- numeric(nrow(data))
   for (market in names(groups)) {
     i <- groups[[market]]
-    if (is.null(results$random)) {
+    if (!is.null(results$nesting)) {
+      nests <- data[[results$nesting]][i]
+      g <- match(nests, unique(nests))
+      scale <- 1 - results$rho
+      u <- delta[i] / scale
+      peak <- as.numeric(tapply(u, factor(g, levels = seq_len(max(g))), max))
+      numerator <- exp(u - peak[g])
+      sums <- as.numeric(rowsum(numerator, g, reorder = FALSE))
+      inclusive <- scale * (peak + log(sums))
+      shares[i] <- numerator / sums[g] * market_shares(matrix(inclusive), 1)[g]
+    } else if (is.null(results$random)) {
       shares[i] <- market_shares(matrix(delta[i]), 1)
     } else {
       a <- agent_groups[[market]]
@@ -48,7 +62,8 @@ compute_shares <- function(results, prices = NULL) {
 
 #' Compute own- and cross-price elasticities
 #' @inheritParams compute_shares
-#' @details Uses centered numerical price derivatives. The perturbation for
+#' @details Uses analytical derivatives for homogeneous and nested logit with
+#'   an additive untransformed price. Other designs use centered derivatives. The perturbation for
 #'   each price is machine epsilon to the one-third power times the greater
 #'   of one and the absolute price.
 #' @return A stacked matrix. Entry (j,k) is the percentage response of
@@ -66,7 +81,22 @@ compute_elasticities <- function(results) {
     stop("Expected finite prices in the product data.")
   groups <- split(seq_along(prices), results$product_data$market_ids, drop = TRUE)
   out <- matrix(NaN, length(prices), max(lengths(groups)))
+  terms <- attr(stats::terms(results$formulation, data = results$product_data), "term.labels")
+  prices_used <- vapply(terms, function(term) "prices" %in% all.vars(str2lang(term)), logical(1))
+  analytical <- is.null(results$random) && identical(unname(terms[prices_used]), "prices")
   for (i in groups) {
+    if (analytical) {
+      s <- baseline[i]
+      jacobian <- sweep(diag(length(i)), 2L, s, "-")
+      if (!is.null(results$nesting)) {
+        nest <- results$product_data[[results$nesting]][i]
+        within <- s / stats::ave(s, nest, FUN = sum)
+        conditional <- sweep(outer(nest, nest, "=="), 2L, within, "*")
+        jacobian <- jacobian + results$rho / (1 - results$rho) * (diag(length(i)) - conditional)
+      }
+      out[i, seq_along(i)] <- sweep(jacobian, 2L, prices[i] * results$beta["prices"], "*")
+      next
+    }
     for (k in seq_along(i)) {
       j <- i[k]
       step <- .Machine$double.eps^(1/3) * max(1, abs(prices[j]))
